@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>陳宥呈的氣象站</title>
+    <style>
+        /* 全局設定：讓網頁背景有漂亮的漸層 */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(120deg, #a1c4fd 0%, #c2e9fb 100%); /* 藍天白雲漸層 */
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        /* 個人資料卡片 */
+        .personal-info {
+            background-color: rgba(255, 255, 255, 0.8);
+            padding: 15px 40px;
+            border-radius: 50px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            text-align: center;
+            backdrop-filter: blur(5px); /* 毛玻璃特效 */
+        }
+        .personal-info h2 { margin: 0; font-size: 1.4rem; color: #2c3e50; }
+        .personal-info p { margin: 5px 0 0; font-size: 1rem; color: #555; font-weight: bold; }
+
+        /* 天氣主程式容器 */
+        .container {
+            background: white;
+            width: 100%;
+            max-width: 600px; /* 手機電腦都好看 */
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            text-align: center;
+            transition: transform 0.3s;
+        }
+        .container:hover { transform: translateY(-5px); } /* 滑鼠移過去會浮起來 */
+
+        h1 { color: #007bff; margin-bottom: 20px; }
+
+        /* 搜尋框與按鈕 */
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+        input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            outline: none;
+            text-align: center;
+        }
+        input:focus { border-color: #a1c4fd; }
+        button {
+            padding: 12px 25px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.2s;
+        }
+        button:hover { background-color: #0056b3; }
+
+        /* 當前天氣顯示區 */
+        .current-weather {
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px dashed #ccc;
+        }
+        .temp-big {
+            font-size: 4.5rem;
+            font-weight: bold;
+            color: #333;
+            margin: 10px 0;
+            text-shadow: 2px 2px 5px rgba(0,0,0,0.1);
+        }
+        .city-name { font-size: 1.8rem; color: #555; font-weight: bold; }
+        .desc { font-size: 1.2rem; color: #888; display: flex; justify-content: center; align-items: center; gap: 10px;}
+
+        /* 未來預報的小卡片區 */
+        .forecast-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); /* 自動排版 */
+            gap: 15px;
+        }
+        .forecast-card {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            transition: background 0.3s;
+        }
+        .forecast-card:hover { background-color: #e9ecef; }
+        
+        .day-name { font-weight: bold; color: #007bff; font-size: 0.9rem; }
+        .icon { font-size: 2.5rem; margin: 10px 0; }
+        .temp-range { font-size: 0.85rem; color: #666; }
+
+        /* 載入中文字 */
+        .loading { color: #888; display: none; font-style: italic;}
+    </style>
+</head>
+<body>
+
+    <div class="personal-info">
+        <h2>姓名：陳宥呈</h2>
+        <p>學號：41318143 ｜ 日期：2025/12/29</p>
+    </div>
+
+    <div class="container">
+        <h1>🌤️ 全球氣象觀測站</h1>
+        
+        <div class="search-box">
+            <input type="text" id="cityInput" placeholder="輸入城市 (如 Taipei, Tokyo)" value="Kaohsiung">
+            <button onclick="getWeather()">查詢天氣</button>
+        </div>
+        
+        <p class="loading" id="loadingText">📡 正在連線氣象衛星...</p>
+
+        <div class="current-weather" id="currentWeatherSection" style="display:none;">
+            <div class="city-name" id="displayCity">Kaohsiung</div>
+            <div class="temp-big"><span id="currentTemp">25</span>°C</div>
+            <div class="desc">
+                <span id="currentIcon">☀️</span>
+                <span id="currentDesc">晴朗</span>
+            </div>
+        </div>
+
+        <div class="forecast-grid" id="forecastGrid">
+            </div>
+    </div>
+
+    <script>
+        // --- 這是 JavaScript 程式腦袋 ---
+
+        // 主功能：查詢天氣
+        async function getWeather() {
+            const city = document.getElementById('cityInput').value;
+            const loading = document.getElementById('loadingText');
+            const currentSection = document.getElementById('currentWeatherSection');
+            const forecastGrid = document.getElementById('forecastGrid');
+
+            if (!city) { alert("請輸入城市名稱！"); return; }
+
+            // 重置畫面
+            loading.style.display = 'block';
+            currentSection.style.display = 'none';
+            forecastGrid.innerHTML = ''; 
+
+            try {
+                // 第一步：把「地名」轉成「經緯度」
+                // 使用 Open-Meteo Geocoding API
+                const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${city}&count=1&language=zh&format=json`;
+                const geoResponse = await fetch(geoUrl);
+                const geoData = await geoResponse.json();
+
+                if (!geoData.results) {
+                    throw new Error("找不到這個城市，請試試看輸入英文名稱 (例如 Taipei)");
+                }
+
+                const lat = geoData.results[0].latitude;
+                const lon = geoData.results[0].longitude;
+                const cityName = geoData.results[0].name; // 抓回來的正式名稱
+
+                // 第二步：用經緯度去查「天氣」
+                // 使用 Open-Meteo Weather API
+                const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto`;
+                const weatherResponse = await fetch(weatherUrl);
+                const weatherData = await weatherResponse.json();
+
+                // 第三步：更新網頁畫面 (當前天氣)
+                document.getElementById('displayCity').textContent = cityName;
+                document.getElementById('currentTemp').textContent = weatherData.current_weather.temperature;
+                
+                const currentCode = weatherData.current_weather.weathercode;
+                const info = getWeatherInfo(currentCode); // 把代碼轉成文字
+                document.getElementById('currentDesc').textContent = info.desc;
+                document.getElementById('currentIcon').textContent = info.icon;
+                
+                currentSection.style.display = 'block';
+
+                // 第四步：更新未來預報 (迴圈跑5天)
+                const daily = weatherData.daily;
+                for (let i = 1; i < 6; i++) { // 從 i=1 開始 (明天)，顯示 5 天
+                    if (!daily.time[i]) break;
+
+                    const date = daily.time[i].substring(5); // 只取 月-日
+                    const maxTemp = daily.temperature_2m_max[i];
+                    const minTemp = daily.temperature_2m_min[i];
+                    const code = daily.weathercode[i];
+                    const dayInfo = getWeatherInfo(code);
+
+                    // 建立 HTML 卡片
+                    const card = document.createElement('div');
+                    card.className = 'forecast-card';
+                    card.innerHTML = `
+                        <span class="day-name">${date}</span>
+                        <div class="icon">${dayInfo.icon}</div>
+                        <div class="temp-range">
+                            <span style="color:#007bff">${minTemp}°</span> - 
+                            <span style="color:#dc3545">${maxTemp}°</span>
+                        </div>
+                    `;
+                    forecastGrid.appendChild(card);
+                }
+
+            } catch (error) {
+                alert("發生錯誤：" + error.message);
+            } finally {
+                loading.style.display = 'none'; // 隱藏載入中
+            }
+        }
+
+        // 工具：天氣代碼翻譯機 (WMO Code 轉中文)
+        function getWeatherInfo(code) {
+            if (code === 0) return { desc: "晴朗", icon: "☀️" };
+            if (code >= 1 && code <= 3) return { desc: "多雲", icon: "☁️" };
+            if (code >= 45 && code <= 48) return { desc: "有霧", icon: "🌫️" };
+            if (code >= 51 && code <= 67) return { desc: "細雨", icon: "🌧️" };
+            if (code >= 71 && code <= 77) return { desc: "下雪", icon: "❄️" };
+            if (code >= 80 && code <= 82) return { desc: "陣雨", icon: "🌦️" };
+            if (code >= 95 && code <= 99) return { desc: "雷雨", icon: "⛈️" };
+            return { desc: "陰天", icon: "🌥️" };
+        }
+        
+        // 網頁開啟時，自動先查一次
+        getWeather();
+    </script>
+</body>
+</html>
